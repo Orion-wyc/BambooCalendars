@@ -122,10 +122,12 @@ npm run dev          # 开发模式（含 devtools）
 ### 测试
 
 ```bash
-npm test             # 全量：store 逻辑（4 时区 × 38 项）+ 组件 49 项 + App 21 项 + 迁移 10 项 + Electron 端到端
+npm test             # 全量：store 逻辑（4 时区 × 38 项）+ 组件 49 项 + App 21 项 + 迁移 10 项 + Electron 端到端 234 项
 npm run test:logic   # 仅纯逻辑（无需 Electron 显示环境）
 npm run test:e2e     # 仅真实 Electron 冒烟（Linux 下自动使用 xvfb-run）
 ```
+
+CI 在 Node 18 / 20 / 22 上执行逻辑回归；Electron 端到端在本地或 Linux 显示环境下执行。测试用例数量以运行输出为准，新增用例时请同步本节。
 
 ### 打包发布
 

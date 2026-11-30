@@ -12,6 +12,31 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    name: Logic tests (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['18', '20', '22']
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+
+    # 逻辑测试使用假 DOM，不加载 Electron 与原生 SQLite，跳过 postinstall 以缩短矩阵耗时
+    - name: Install dependencies
+      run: npm ci --ignore-scripts
+
+    - name: Run logic tests
+      run: npm run test:logic
+
   build-windows:
     runs-on: windows-latest
 
@@ -82,5 +107,79 @@ jobs:
         prerelease: false
         files: |
           dist/*.exe
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-macos:
+    name: Build macOS DMG
+    runs-on: macos-latest
+    # 等 Windows 任务完成，避免 tag 发布时两个任务并发创建/删除同一个 Release
+    needs: build-windows
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Rebuild native modules for Electron
+      run: npx electron-builder install-app-deps
+
+    - name: Build macOS DMG
+      env:
+        # v2.x 不做签名与公证，避免无证书环境下打包失败
+        CSC_IDENTITY_AUTO_DISCOVERY: false
+      run: npm run build:mac -- --publish never
+
+    - name: Verify DMG generated
+      run: |
+        ls -lh dist/*.dmg
+        test -n "$(find dist -maxdepth 1 -name '*.dmg' -print -quit)"
+
+    - name: Verify native module packaged
+      run: |
+        found=$(find dist -path '*app.asar.unpacked*' -name 'better_sqlite3.node' -print -quit)
+        if [ -z "$found" ]; then
+          echo "better-sqlite3 native binary missing in package" >&2
+          exit 1
+        fi
+        echo "OK: $found"
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: bamboo-todo-macos
+        path: dist/*.dmg
+        retention-days: 30
+
+    - name: Compose release notes
+      if: startsWith(github.ref, 'refs/tags/')
+      shell: bash
+      run: |
+        mkdir -p .release
+        NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+        if [ -f "$NOTES" ]; then
+          cp "$NOTES" .release/notes.md
+        else
+          printf '完整提交记录见 https://github.com/%s/commits/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > .release/notes.md
+        fi
+
+    - name: Attach DMG to Release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v2
+      with:
+        name: Bamboo Todo ${{ github.ref_name }}
+        body_path: .release/notes.md
+        draft: false
+        prerelease: false
+        files: |
+          dist/*.dmg
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

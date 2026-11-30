@@ -172,7 +172,16 @@ globalThis.document = {
 };
 
 globalThis.window = globalThis;
-globalThis.navigator = { userAgent: 'bamboo-test' };
+// Node 22 起 globalThis.navigator 为只读访问器，直接赋值会抛 TypeError
+if (!Object.getOwnPropertyDescriptor(globalThis, 'navigator')?.writable) {
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: { userAgent: 'bamboo-test' },
+  });
+} else {
+  globalThis.navigator = { userAgent: 'bamboo-test' };
+}
 globalThis.confirm = () => mock.confirmResult;
 globalThis.prompt = () => mock.promptResult;
 globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);

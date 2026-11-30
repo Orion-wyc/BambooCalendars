@@ -3120,10 +3120,7 @@ html.compact-mode #task-list-area {
   padding: 8px 20px 40px;
 }
 
-html.compact-mode #detail-panel {
-  width: 320px;
-  min-width: 320px;
-}
+/* 紧凑模式只收窄左侧导航，右侧详情面板宽度与常规模式保持一致（BUG-62） */
 
 html.compact-mode .task-item {
   padding: 10px 12px;

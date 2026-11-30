@@ -471,6 +471,26 @@
     document.documentElement.classList.remove('compact-mode');
     await sleep(450);
 
+    // ---- BUG-62 紧凑模式不改变右侧详情面板宽度 ----
+    app.taskDetail.open(store.data.tasks[0].id);
+    await sleep(80);
+    document.documentElement.classList.remove('compact-mode');
+    await sleep(450);
+    const normalPaneWidth = $('#detail-panel').getBoundingClientRect().width;
+    document.documentElement.classList.add('compact-mode');
+    await sleep(450);
+    const compactPaneWidth = $('#detail-panel').getBoundingClientRect().width;
+    ok('BUG-62 紧凑模式详情面板宽度与非紧凑一致',
+      Math.abs(compactPaneWidth - normalPaneWidth) <= 0.5, `${normalPaneWidth} → ${compactPaneWidth}`);
+    ok('BUG-62 详情面板基准宽度为 380px', Math.abs(normalPaneWidth - 380) <= 0.5, normalPaneWidth);
+    ok('BUG-62 紧凑模式详情面板无横向溢出',
+      $('#detail-panel').scrollWidth <= $('#detail-panel').clientWidth + 1,
+      `${$('#detail-panel').scrollWidth}/${$('#detail-panel').clientWidth}`);
+    document.documentElement.classList.remove('compact-mode');
+    await sleep(450);
+    click($('[data-action="close-detail"]'));
+    await sleep(50);
+
     // ---- 侧边栏任务数与「新建清单」按钮右对齐 ----
     if (!$('#sidebar-nav .nav-item-count')) {
       store.createTask({ title: '对齐用任务' });
